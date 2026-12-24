@@ -1,0 +1,9 @@
+{
+  "name": "drive-picker",
+  "version": "0.4.2",
+  "description": "Browse Google Drive in a pane and add files to your prompt",
+  "author": { "name": "yuvraj-del" },
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "types": "./types/index.d.ts"
+}

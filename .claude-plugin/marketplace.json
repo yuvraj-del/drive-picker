@@ -1,0 +1,11 @@
+{
+  "name": "drive-picker",
+  "owner": { "name": "yuvraj-del" },
+  "plugins": [
+    {
+      "name": "drive-picker",
+      "source": "./",
+      "description": "Browse Google Drive in a pane and add files to your prompt"
+    }
+  ]
+}
