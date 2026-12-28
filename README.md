@@ -1,6 +1,17 @@
 # drive-picker
 
-Browse Google Drive in a pane beside your Claude Code chat, pick files, and add them to your prompt.
+**Browse Google Drive in a pane beside your Claude Code chat, pick files, and add them to your prompt.** For Claude Code users who keep their docs in Drive.
+
+**Read-only: it uses 2 Drive tools to look up files, and none that can change them.**
+
+## How it works
+
+1. `/drive-picker` opens a pane with your folders and files.
+2. The mod finds your Google Drive connector by the tools it offers and uses its sign-in, so it never sees a password or token.
+3. It loads folders first, then files, and keeps your selection as you move around.
+4. **Add to prompt** puts each file's name and Drive ID at your cursor, and Claude reads the files through the connector.
+
+**Stack:** TypeScript, Claude Code hooks and panes, Google Drive connector
 
 ## Install
 
@@ -44,6 +55,8 @@ The mod is read-only. It calls two of the connector's tools, `search_files` and 
 - If two Google Drive servers are connected, the mod asks you to turn one off.
 
 ## Development
+
+There are 26 tests, covering slow or failed loads, odd file names, and accounts with no Drive or two.
 
 ```
 claude plugin test .
