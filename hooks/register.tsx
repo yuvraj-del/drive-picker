@@ -5,6 +5,9 @@ import type { Item, Kind, View } from '../types'
 import { FOLDER_TYPE, ICONS, kindOf, ofKind } from './kinds'
 
 const PANE = 'drive-picker'
+// How long to wait for the app to place the pane, and how often to look, in ms.
+const PLACE_WAIT = 3000
+const PLACE_STEP = 100
 // A tile's narrowest width and the space between tiles, in cells.
 const TILE = 28
 const GAP = 1
@@ -254,6 +257,18 @@ async function addToPrompt($: EngineInterface) {
   }
 }
 
+/**
+ * A new chat can run the command before the app has attached to draw it. The
+ * pane stays open meanwhile, so give the app a moment to place it.
+ */
+async function isPlacedSoon($: EngineInterface) {
+  for (let waited = 0; ; waited += PLACE_STEP) {
+    if ((await $.ui.panes()).some(pane => pane.id === PANE && pane.isPlaced)) return true
+    if (waited >= PLACE_WAIT) return false
+    await $.clock.sleep(PLACE_STEP)
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -271,8 +286,10 @@ export const register: Register = on => {
     const asked = PLACES.find(place => place.id === e.args.trim().toLowerCase())
     const last = await read($, view)
     const path = asked ? [asked] : last.path
-    await load($, { path, search: asked ? '' : last.search })
-    if (opened.isPlaced) return {}
+    const loaded = load($, { path, search: asked ? '' : last.search })
+    const isPlaced = opened.isPlaced || (await isPlacedSoon($))
+    await loaded
+    if (isPlaced) return {}
 
     // Nowhere to draw (`claude -p`): say what the pane would show.
     const v = await read($, view)
@@ -281,7 +298,14 @@ export const register: Register = on => {
       text: [
         `No pane can open here (${opened.reason}). ${v.search ? `Results for “${v.search}”` : path.at(-1)!.title}:`,
         ...rows,
-        v.error || (v.isConnecting ? 'Still connecting…' : v.next ? '(more not loaded)' : `(all ${rows.length} items)`),
+        v.error ||
+          (v.isConnecting
+            ? 'Still connecting…'
+            : v.isLoading
+              ? 'Still loading…'
+              : v.next
+                ? '(more not loaded)'
+                : `(all ${rows.length} items)`),
       ].join('\n'),
     }
   })

@@ -37,7 +37,7 @@ Connect the Google Drive connector to your Claude account. The mod finds it by t
 
 ## Use
 
-- `/drive-picker` opens the pane where you left off, or in My Drive.
+- `/drive-picker` opens the pane where you left off in this chat. A new chat starts in My Drive.
 - `/drive-picker shared` opens Shared with me.
 - `/drive-picker drives` opens Shared drives.
 
@@ -60,7 +60,7 @@ The prompt includes each file's name and Drive ID. If a file is shared as "Anyon
 
 ## Development
 
-There are 26 tests, covering slow or failed loads, odd file names, and accounts with no Drive or two.
+There are 29 tests, covering slow or failed loads, an app that is slow to attach, odd file names, and accounts with no Drive or two.
 
 ```
 claude plugin test .

@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const PANE = {
   plugin: 'drive-picker',
@@ -28,13 +28,13 @@ const DRIVE = ['search_files', 'list_shared_drives', 'read_file_content']
 const opens: any[] = []
 
 /** Stands for the engine beneath the mod; `drive` answers each search_files call. */
-function engine(on: any, drive: (args: Args, call: { server: string; tool: string }) => unknown, list: any = tools('claude_ai_Google_Drive', ...DRIVE), servers: any[] = []) {
+function engine(on: any, drive: (args: Args, call: { server: string; tool: string }) => unknown, list: any = tools('claude_ai_Google_Drive', ...DRIVE), servers: any[] = [], opened: any = { isPlaced: true }) {
   opens.length = 0
   const fills: any[] & { isRefused?: boolean; isBroken?: boolean } = []
   on('command.register', () => ({ value: { command: 'drive-picker' } }))
   on('ui.open', (_: any, e: any) => {
     opens.push(e)
-    return { value: { isPlaced: true } }
+    return { value: opened }
   })
   on('state.get', { plugin: 'engine', key: 'servers' }, () => ({ value: { value: servers, version: 1 } }))
   on('ui.toast', () => ({ value: undefined }))
@@ -473,4 +473,65 @@ test('Drive connecting late does not undo a place opened meanwhile', async ($, o
   await first
   expect((await ui.find({ key: 'place:shared' }))?.props.label).toBe('Shared with me, open')
   expect(await ui.find({ key: 'pick:f1' })).toBeDefined()
+})
+
+const NO_SURFACE = { isPlaced: false, reason: 'no-surface: no surface is attached' }
+const NAMED = tools('claude_ai_Google_Drive', ...DRIVE)
+
+/** Runs the command to its end, moving the clock on while it waits. */
+const runOut = async ($: any, clock: any) => {
+  let answer: any
+  void run($).then((a: any) => (answer = a))
+  let waited = 0
+  for (; waited < 10_000 && !answer; waited += 100) await clock.advance(100)
+  return { answer, waited }
+}
+
+test('an app that attaches just after the command gets the pane, and no text', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on, () => ({ files: [file('f1', 'a.pdf')] }), NAMED, [], NO_SURFACE)
+  on('ui.panes', () => ({ value: [{ id: 'drive-picker', title: 'Google Drive', isPlaced: clock.now() >= 1000 }] as any }))
+  const { answer } = await runOut($, clock)
+  expect(answer).toBeDefined()
+  expect(answer.text).toBeUndefined()
+  const ui = await $.ui.mount(PANE)
+  expect(await ui.find({ key: 'pick:f1' })).toBeDefined()
+})
+
+test('with no app to draw in, the wait ends and the files are listed', async ($, on) => {
+  const clock = mock.clock(on)
+  engine(on, () => ({ files: [folder('d1', 'Reports'), file('f1', 'a.pdf')] }), NAMED, [], NO_SURFACE)
+  on('ui.panes', () => ({ value: [{ id: 'drive-picker', title: 'Google Drive', isPlaced: false }] as any }))
+  const { answer, waited } = await runOut($, clock)
+  expect(waited).toBeLessThan(5000)
+  expect(answer.text).toMatch(/No pane can open here/)
+  expect(answer.text).toMatch(/\[folder\] Reports/)
+  expect(answer.text).toMatch(/\(all 2 items\)/)
+})
+
+test('a load replaced by one still running is not reported as empty', async ($, on) => {
+  const clock = mock.clock(on)
+  let release = () => {}
+  const held = new Promise<void>(done => (release = done))
+  engine(
+    on,
+    async ({ query }) => {
+      if (query.includes('sharedWithMe')) await new Promise(() => {})
+      await held
+      return { files: [file('f1', 'a.pdf')] }
+    },
+    NAMED,
+    [],
+    NO_SURFACE,
+  )
+  on('ui.panes', () => ({ value: [] }))
+  const ui = await $.ui.mount(PANE)
+  const first = runOut($, clock)
+  for (let i = 0; i < 100 && !(await ui.find({ type: 'Text', text: 'Loading' })); i++);
+  void ui.press({ key: 'place:shared' }).catch(() => {})
+  for (let i = 0; i < 100 && (await ui.find({ key: 'place:shared' }))?.props.label !== 'Shared with me, open'; i++);
+  release()
+  const { answer } = await first
+  expect(answer.text).toMatch(/Still loading/)
+  expect(answer.text).not.toMatch(/all 0 items/)
 })
