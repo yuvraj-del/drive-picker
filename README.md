@@ -1,5 +1,7 @@
 # drive-picker
 
+![drive-picker demo](drive-picker-demo.gif)
+
 **Browse Google Drive in a pane beside your Claude Code chat, pick files, and add them to your prompt.** For Claude Code users who keep their docs in Drive.
 
 **Read-only: it uses 2 Drive tools to look up files, and none that can change them.**
@@ -46,6 +48,8 @@ You can search titles across all of Drive, show one type of file, and sort by ne
 ## What it can access
 
 The mod is read-only. It calls two of the connector's tools, `search_files` and `list_shared_drives`, and never creates, changes, shares or deletes anything in Drive. It stores no credentials and contacts no other service.
+
+The prompt includes each file's name and Drive ID. If a file is shared as "Anyone with the link," its ID is enough to open it, so check before sharing screenshots or chat logs.
 
 ## Limits
 
